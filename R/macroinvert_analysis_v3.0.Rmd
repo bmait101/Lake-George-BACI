@@ -31,7 +31,7 @@ Updates from v2.0: Update plots to compound/multi-panel.
 # Load Data
 ```{r loadData}
 # specify folder path where results are saved
-loadPath <- here::here("data","LakeGeorge_historical_CO_MMI April 2026.xlsx")
+loadPath <- here::here("data","Lake George Macro Results from NAMC MASTER.xlsx")
 
 #----------------------------------------------------------------------------------
 # Load sample data
@@ -60,7 +60,9 @@ macro_sampleData <- macro_sampleData %>%
                             `Collection Date` > '2024-5-31' & `Collection Date` < '2024-9-1' ~ "Summer 2024",
                             `Collection Date` > '2024-9-1' & `Collection Date` < '2024-12-31' ~ "Fall 2024",
                             `Collection Date` > '2025-5-31' & `Collection Date` < '2025-9-1' ~ "Summer 2025",
-                            `Collection Date` > '2025-9-1' & `Collection Date` < '2025-12-31' ~ "Fall 2025"))
+                            `Collection Date` > '2025-9-1' & `Collection Date` < '2025-12-31' ~ "Fall 2025",
+                            `Collection Date` > '2026-5-31' & `Collection Date` < '2026-9-1' ~ "Summer 2026"))
+                            #`Collection Date` > '2026-9-1' & `Collection Date` < '2026-12-31' ~ "Fall 2026"))
 
 macro_sampleData$Sample <- factor(macro_sampleData$Sample,
                                levels = c("Summer 2023",
@@ -68,13 +70,16 @@ macro_sampleData$Sample <- factor(macro_sampleData$Sample,
                                           "Summer 2024",
                                           "Fall 2024",
                                           "Summer 2025",
-                                          "Fall 2025"))
+                                          "Fall 2025",
+                                          "Summer 2026"))
+                                          #"Fall 2026"))
 
 # Add a "Season" variable
 macro_sampleData <- macro_sampleData %>% 
   mutate(Season = case_when(`Collection Date` < '2023-12-31' ~ 2023,
                             `Collection Date` > '2023-12-31' & `Collection Date` < '2024-12-31' ~ 2024,
-                            `Collection Date` > '2024-12-31' & `Collection Date` < '2025-12-31' ~ 2025))
+                            `Collection Date` > '2024-12-31' & `Collection Date` < '2025-12-31' ~ 2025,
+                            `Collection Date` > '2025-12-31' & `Collection Date` < '2026-12-31' ~ 2026))
 
 # rename and order sites as factor from upstream to downstream
 macro_sampleData <- macro_sampleData %>% 
@@ -173,9 +178,6 @@ macro_data <- macro_data %>%
 ## Filtering Data
 Consider filtering out samples collected in Fall 2023 and from all the Upstream 1 samples. The Fall 2023 sample was collected in early December, as soon as researchers had permission to re-enter the restoration site. Construction equipment was still in the river and the area was certainly not in a "post-restoration" state. The Upstream 1 site ended up being slightly upstream of the dam impoundment, and so was not in the area affected by the dam removal. In a sense, it's more like a control reach than an impact reach because it didn't receive the treatment.
 ```{r}
-# macro_data_filtered <- macro_data %>% 
-#   filter(Sample != "Fall 2023", #`Sample ID` != 215075,
-#          Site != "Upstream 1")
 macro_data_filtered <- macro_data %>% 
   filter(! Sample == "Fall 2023", #`Sample ID` != 215075,
          Site != "Upstream 1")
@@ -238,7 +240,7 @@ macro_data %>%
 How has the MMI score of each study reach (i.e. control, upstream, downstream) changed over the course of the study?
 ```{r message=FALSE, warning=FALSE}
 # save a color palette
-ibm_palette <- c("#ffb000", "#fe6100","#dc267f","#785ef0","#648fff")
+ibm_palette <- c("#000000", "#ffb000", "#fe6100","#dc267f","#785ef0","#648fff")
 
 macro_data_filtered %>% 
   ggplot(aes(x = Reach, y = `Index Score`, color = Sample)) +
@@ -257,7 +259,7 @@ macro_data_filtered %>%
   geom_text(aes(x = "Downstream", y = 54), label = "High-Scoring", size = 3, color = "black", nudge_x = 0.4)
 
 #save plot if necessary
-# ggsave(filename = "LakeGeorge_MMIboxplot_10.5.2026.png",
+# ggsave(filename = "LakeGeorge_MMIboxplot_12.2.2026.png",
 #        width = 11,
 #        height = 7.5,
 #        scale = 0.7,
@@ -517,7 +519,7 @@ richness_reach_year.boxplot <- macro_data_filtered %>%
   ggplot(aes(x = Reach, y = Mean_Richness, color = as.factor(Season))) +
   geom_boxplot() +
   theme_classic() +
-  scale_color_manual(values = ibm_palette[c(1,3,5)]) +
+  scale_color_manual(values = ibm_palette[c(1,2,3,4)]) +
   labs(x = "",
        y = "Taxa Richness",
        color = "") +
@@ -553,7 +555,7 @@ richness_reach_year.boxplot <- macro_data_filtered %>%
 richness_reach_year.boxplot
 
 #save plot if necessary
-# ggsave(filename = "LakeGeorge_Richness_boxplot_5.5.2026.png",
+# ggsave(filename = "LakeGeorge_Richness_boxplot_12.2.2026.png",
 #        width = 7,
 #        height = 5,
 #        scale = 0.8,
@@ -855,7 +857,7 @@ EPTdensity_reach_year.boxplot <- macro_data_filtered %>%
   ggplot(aes(x = Reach, y = log(`Mean_Density_EPTs`), color = as.factor(Season))) +
   geom_boxplot() +
   theme_classic() +
-  scale_color_manual(values = ibm_palette[c(1,3,5)]) +
+  scale_color_manual(values = ibm_palette[c(1,2,3,4)]) +
   labs(x = "",
        y = "Log EPT Density (Inds/m^2)",
        color = "")
@@ -1148,18 +1150,18 @@ trait_data_season %>%
   facet_wrap(~Metric,
              scales = "free_y") +
   theme_classic() +
-  scale_color_manual(values = ibm_palette[c(1,3,5)]) +
+  scale_color_manual(values = ibm_palette[c(1,2,3,4)]) +
   labs(x = "",
        y = "Density (Inds/m^2)",
        color = "")
 
 #save plot
-ggsave(filename = "LakeGeorge_Trait_Density_Boxplot_11.25.2026.png",
-       width = 7,
-       height = 5,
-       scale = 1.2,
-       units = "in",
-       dpi = 600)
+# ggsave(filename = "LakeGeorge_Trait_Density_Boxplot_12.2.2026.png",
+#        width = 7,
+#        height = 5,
+#        scale = 1.2,
+#        units = "in",
+#        dpi = 600)
 
 ```
 
@@ -1272,7 +1274,7 @@ Combine taxa richness and EPT density plots into one
 plot_grid(richness_reach_year.boxplot, EPTdensity_reach_year.boxplot, nrow = 2, labels = c('a)', 'b)'))
 
 #save plot
-# ggsave(filename = "LakeGeorge_Richness_EPTDensity_CompoundPlot_9.20.2026.png",
+# ggsave(filename = "LakeGeorge_Richness_EPTDensity_CompoundPlot_12.2.2026.png",
 #        width = 7,
 #        height = 9,
 #        scale = 0.8,
@@ -1371,8 +1373,8 @@ ggplot() +
   #           label = row.names(macro_nmds_spp_coords),
   #           size = 3, 
   #           colour = "grey30") +
-  scale_color_manual(values = ibm_palette[c(1,3,5)]) +
-  scale_fill_manual(values = ibm_palette[c(1,3,5)]) +
+  scale_color_manual(values = ibm_palette[c(2,4,6)]) +
+  scale_fill_manual(values = ibm_palette[c(2,4,6)]) +
   scale_shape_manual(values=c(66, 65)) +
   labs(shape = "") +
   theme_classic() +
@@ -1476,11 +1478,12 @@ dummy_row <- data.frame(Site = 9999,
 nmds_communityScores <- rbind(nmds_communityScores, dummy_row)
   
 # Calculate ellipse geometry
-for(g in levels(nmds_communityScores$Community))
+for(g in levels(droplevels(filter(nmds_communityScores, Community != "Upstream Before")$Community)))
 {
   df_ell <- rbind(df_ell, cbind(as.data.frame(with(nmds_communityScores[nmds_communityScores$Community==g,],
-                                                          veganCovEllipse(cov.wt(cbind(NMDS1,NMDS2),wt=rep(1/length(NMDS1),
-                                                                                                           length(NMDS1)))$cov,center=c(mean(NMDS1),mean(NMDS2))))),Community=g))
+                                                          veganCovEllipse(cov.wt(cbind(NMDS1,NMDS2),wt=rep(1/length(NMDS1), length(NMDS1)))$cov,
+                                                                          center=c(mean(NMDS1),mean(NMDS2))))),
+                                Community=g))
 }
 
 # Create Reach and Before_After columns for plotting
@@ -1527,11 +1530,11 @@ ggplot() +
   theme_classic() +
   theme(axis.text = element_blank(),
   axis.ticks = element_blank()) +
-  scale_color_manual(values = ibm_palette[c(1,3,5)]) +
-  scale_fill_manual(values = ibm_palette[c(1,3,5)])
+  scale_color_manual(values = ibm_palette[c(2,4,6)]) +
+  scale_fill_manual(values = ibm_palette[c(2,4,6)])
 
 # Save plot
-# ggsave(filename = "LakeGeorge_NMDSplot_EllipsesVectors_11.4.2026.png",
+# ggsave(filename = "LakeGeorge_NMDSplot_EllipsesVectors_12.2.2026.png",
 #        width = 7,
 #        height = 4.75,
 #        scale = 1.25,
