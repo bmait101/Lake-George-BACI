@@ -16,6 +16,7 @@ library(tidyverse)   # For tidy data management
 library(lubridate)   # For working with dates
 library(glmmTMB)     # For stat tests
 library(DHARMa)      # For model evaluation
+library(emmeans)     # For post-hoc tests
 library(cowplot)     # For making gridded plots
 library(vegan)       # For NMDS analysis
 library(here)        # For relative file paths
@@ -344,13 +345,15 @@ macro_data_filtered %>%
   group_by(Before_After, Reach) %>% 
   summarise(Mean_MMI = round(mean(`Index Score`), 1),
             Min_MMI = min(`Index Score`),
-            Max_MMI = max(`Index Score`))
+            Max_MMI = max(`Index Score`),
+            SE_MMI = sd(`Index Score`) / sqrt(length(`Index Score`)))
 
 macro_data_filtered %>% 
   group_by(Before_After, Site) %>% 
   summarise(Mean_MMI = round(mean(`Index Score`), 1),
             Min_MMI = min(`Index Score`),
-            Max_MMI = max(`Index Score`))
+            Max_MMI = max(`Index Score`),
+            SE_MMI = sd(`Index Score`) / sqrt(length(`Index Score`)))
 
 macro_data_filtered %>% 
   group_by(Sample, Reach) %>% 
@@ -450,6 +453,7 @@ MMI_glmm <- glmmTMB(`Index Score`/100 ~ Before_After * Control_Impact + (1|Reach
 simulateResiduals(MMI_glmm, plot = T)
 
 summary(MMI_glmm)
+emmeans(MMI_glmm, ~ Before_After * Control_Impact, type = "response")
 
 macro_data_filtered %>%
   ggplot(aes(x = Control_Impact, y = `Index Score`, color = Before_After)) +
@@ -655,11 +659,11 @@ We can proceed with a GLMM with a random effect for reach. We use a negative bin
 ```{r}
 richness_glmm <- glmmTMB(`Unique Richness` ~ Before_After * Control_Impact + (1|Reach),
                          data = macro_data_filtered,
-                         family = genpois(link="log"))
-
-summary(richness_glmm)
+                         family = nbinom1(link="identity"))
 
 simulateResiduals(richness_glmm, plot = T)
+summary(richness_glmm)
+emmeans(richness_glmm, ~ Before_After * Control_Impact, type = "response")
 
 macro_data_filtered %>% 
   ggplot(aes(x = Control_Impact, y = `Unique Richness`, color = Before_After)) +
@@ -711,16 +715,16 @@ hist(macro_data_filtered$`Unique Richness`)
 
 Richness of EPTs is normally distributed.
 
-We can proceed with a GLMM with a random effect for reach. We use a negative binomial distribution (for count data) with a log link.
+We can proceed with a GLMM with a random effect for reach. We use a genpois distribution with an identity link.
 
 ```{r}
 EPT_richness_glmm <- glmmTMB(`Unique Richness - EPT` ~ Before_After * Control_Impact + (1|Reach),
                          data = macro_data_filtered,
-                         family = genpois(link="log")) # change distribution to deal with warnings
+                         family = genpois(link="identity")) # change distribution to deal with warnings
 
 simulateResiduals(EPT_richness_glmm, plot = T)
-
 summary(EPT_richness_glmm)
+
 
 macro_data_filtered %>% 
   ggplot(aes(x = Control_Impact, y = `Unique Richness - EPT`, color = Before_After)) +
@@ -793,8 +797,8 @@ Shannons_glmm <- glmmTMB(`Unique Shannons` ~ Before_After * Control_Impact + (1|
                 family = Gamma(link = "log"))
 
 simulateResiduals(Shannons_glmm, plot =  T)
-
 summary(Shannons_glmm)
+emmeans(Shannons_glmm, ~ Before_After * Control_Impact, type = "response")
 
 macro_data_filtered %>% 
   ggplot(aes(x = Control_Impact, y = `Unique Shannons`, color = Before_After)) +
@@ -848,12 +852,12 @@ EPTdensity_reach_year.boxplot <- macro_data_filtered %>%
            Reach,
            Season) %>% 
   summarise(Mean_Density_EPTs = mean(`Density - EPT`, na.rm = T)) %>% 
-  ggplot(aes(x = Reach, y = `Mean_Density_EPTs`, color = as.factor(Season))) +
+  ggplot(aes(x = Reach, y = log(`Mean_Density_EPTs`), color = as.factor(Season))) +
   geom_boxplot() +
   theme_classic() +
   scale_color_manual(values = ibm_palette[c(1,3,5)]) +
   labs(x = "",
-       y = "EPT Density (Inds/m^2)",
+       y = "Log EPT Density (Inds/m^2)",
        color = "")
 
 EPTdensity_reach_year.boxplot
@@ -975,8 +979,8 @@ density_glmm <- glmmTMB(Density ~ Before_After * Control_Impact + (1|Reach),
                         family = genpois(link = "log"))
 
 simulateResiduals(density_glmm, plot = T)
-
 summary(density_glmm)
+emmeans(density_glmm, ~ Before_After * Control_Impact, type = "response")
 
 macro_data_filtered %>% 
   ggplot(aes(x = Control_Impact, y = log(Density), color = Before_After)) +
@@ -987,6 +991,42 @@ macro_data_filtered %>%
 ```
 A significant interaction between Before_After and Control_Impact indicates that overall density at the impact sites significantly improved after the restoration relative to the control sites.
 
+
+## EPT Density BACI Test
+Does density *of EPTs* differ between control and impact reaches? Is so, does the difference persist after the restoration?
+
+First, check response variable for normality:
+
+```{r}
+qqnorm(macro_data_filtered$`Density - EPT`)
+qqline(macro_data_filtered$`Density - EPT`)
+hist(macro_data_filtered$`Density - EPT`)
+```
+
+Density is not normally distributed, so we will need to use a log transformation.
+
+We proceed with a GLMM with a random effect for reach. DECIDE BETWEEN a gamma or genpois distribution with a log link.
+
+```{r}
+EPT_density_glmm <- glmmTMB(`Density - EPT` ~ Before_After * Control_Impact + (1|Reach),
+                         data = macro_data_filtered,
+                         family = genpois(link="log"))
+
+simulateResiduals(EPT_density_glmm, plot = T)
+summary(EPT_density_glmm)
+emmeans(EPT_density_glmm, ~ Before_After * Control_Impact, type = "response")
+
+macro_data_filtered %>% 
+  ggplot(aes(x = Control_Impact, y = log(`Density - EPT`), color = Before_After)) +
+  geom_boxplot() +
+  theme_classic() +
+  labs(y = "log Density EPTs (inds/m^2)")
+```
+A significant interaction between Before_After and Control_Impact indicates that overall EPT density at the impact sites significantly improved after the restoration relative to the control sites.
+
+# Trait-Based Responses
+From manuscript: "We hypothesized that the macroinvertebrate community in the former dam impoundment would shift from one characteristic of higher-order streams and inhabited by burrowing, slow-moving, tolerant detritivores to one characteristic of the true stream order of the South Platte River inhabited by less-tolerant, clinging drift feeders and predators."
+## Trait-Based Response BACI Tests
 Batch BACI test for density of feeding and habitat groups
 ```{r}
 # Extract the names of the columns relating to density of feeding, habitat preferences, and tolerance
@@ -1015,52 +1055,9 @@ for (i in 1:length(density_metrics)) {
 
 ```
 
-
-## EPT Density BACI Test
-Does density *of EPTs* differ between control and impact reaches? Is so, does the difference persist after the restoration?
-
-First, check response variable for normality:
-
+Individual BACI tests to confirm patterns observed above
 ```{r}
-qqnorm(macro_data_filtered$`Density - EPT`)
-qqline(macro_data_filtered$`Density - EPT`)
-hist(macro_data_filtered$`Density - EPT`)
-```
-
-Density is not normally distributed, so we will need to use a log transformation.
-
-We proceed with a GLMM with a random effect for reach. DECIDE BETWEEN a gamma or genpois distribution with a log link.
-
-```{r}
-EPT_density_glmm <- glmmTMB(`Density - EPT` ~ Before_After * Control_Impact + (1|Reach),
-                         data = macro_data_filtered,
-                         family = genpois(link="log"))
-
-simulateResiduals(EPT_density_glmm, plot = T)
-
-summary(EPT_density_glmm)
-
-macro_data_filtered %>% 
-  ggplot(aes(x = Control_Impact, y = log(`Density - EPT`), color = Before_After)) +
-  geom_boxplot() +
-  theme_classic() +
-  labs(y = "log Density EPTs (inds/m^2)")
-```
-A significant interaction between Before_After and Control_Impact indicates that overall EPT density at the impact sites significantly improved after the restoration relative to the control sites.
-
-# Trait-Based Responses
-From manuscript: "We hypothesized that the macroinvertebrate community in the former dam impoundment would shift from one characteristic of higher-order streams and inhabited by burrowing, slow-moving, tolerant detritivores to one characteristic of the true stream order of the South Platte River inhabited by less-tolerant, clinging drift feeders and predators."
-```{r}
-# list of trait groups that relate to our hypotheses
-traits <- c("Density - Habit_Burrower",
-            "Density - Habit_Climber",
-            "Density - Feed_Collector-Filterer",
-            "Density - Habit_Clinger",
-            "Density - Feed_Predator",
-            "Density - Tolerant Taxa",
-            "Density - Intolerant Taxa")
-
-#Burrower density
+# Burrower density
 hist(macro_data_filtered$"Density - Habit_Burrower", breaks = 100)
 burrower_density_glmm <- glmmTMB(`Density - Habit_Burrower` ~ Before_After * Control_Impact + (1|Reach),
                          data = macro_data_filtered,
@@ -1076,13 +1073,12 @@ climber_density_glmm <- glmmTMB(`Density - Habit_Climber` ~ Before_After * Contr
 simulateResiduals(climber_density_glmm, plot = T)
 summary(climber_density_glmm)
 
-# Clinger Density
-hist(macro_data_filtered$"Density - Habit_Clinger", breaks = 100)
-Clinger_density_glmm <- glmmTMB(`Density - Habit_Clinger` ~ Before_After * Control_Impact + (1|Reach),
+# Swimmer Density
+Swimmer_density_glmm <- glmmTMB(`Density - Habit_Swimmer` ~ Before_After * Control_Impact + (1|Reach),
                          data = macro_data_filtered,
                          family = nbinom12(link="log"))
-simulateResiduals(Clinger_density_glmm, plot = T)
-summary(Clinger_density_glmm)
+simulateResiduals(Swimmer_density_glmm, plot = T)
+summary(Swimmer_density_glmm)
 
 # Collector-Filterer Density
 hist(macro_data_filtered$"Density - Feed_Collector-Filterer", breaks = 100)
@@ -1091,6 +1087,79 @@ Collector_Filterer_density_glmm <- glmmTMB(`Density - Feed_Collector-Filterer` ~
                          family = nbinom12(link="log"))
 simulateResiduals(Collector_Filterer_density_glmm, plot = T)
 summary(Collector_Filterer_density_glmm)
+
+# Clinger Density
+hist(macro_data_filtered$"Density - Habit_Clinger", breaks = 100)
+Clinger_density_glmm <- glmmTMB(`Density - Habit_Clinger` ~ Before_After * Control_Impact + (1|Reach),
+                         data = macro_data_filtered,
+                         family = nbinom12(link="log"))
+simulateResiduals(Clinger_density_glmm, plot = T)
+summary(Clinger_density_glmm)
+
+# Scraper Density
+hist(macro_data_filtered$"Density - Feed_Scraper", breaks = 100)
+Scraper_density_glmm <- glmmTMB(`Density - Feed_Scraper` ~ Before_After * Control_Impact + (1|Reach),
+                         data = macro_data_filtered,
+                         family = nbinom12(link="log"))
+simulateResiduals(Scraper_density_glmm, plot = T)
+summary(Scraper_density_glmm)
+
+# Predator Density
+hist(macro_data_filtered$"Density - Feed_Predator", breaks = 100)
+Predator_density_glmm <- glmmTMB(`Density - Feed_Predator` ~ Before_After * Control_Impact + (1|Reach),
+                         data = macro_data_filtered,
+                         family = nbinom12(link="log"))
+simulateResiduals(Predator_density_glmm, plot = T)
+summary(Predator_density_glmm)
+
+# Intolerant Density
+hist(macro_data_filtered$"Density - Intolerant Taxa", breaks = 100)
+Intolerant_density_glmm <- glmmTMB(`Density - Intolerant Taxa` ~ Before_After * Control_Impact + (1|Reach),
+                         data = macro_data_filtered,
+                         family = nbinom12(link="log"))
+simulateResiduals(Intolerant_density_glmm, plot = T)
+summary(Intolerant_density_glmm)
+emmeans(Intolerant_density_glmm, ~ Before_After * Control_Impact, type = "response")
+
+
+```
+## Trait-Based Response Plots
+Create a compound plot of trait-based responses for manuscript
+```{r message=FALSE, warning=FALSE}
+trait_data_season <- macro_data_filtered %>%
+  group_by(Site,
+           Reach,
+           Season) %>% 
+  summarise(`Intolerant Taxa` = mean(`Density - Intolerant Taxa`, na.rm = T),,
+            Predators = mean(`Density - Feed_Predator`, na.rm = T),
+            Filterers = mean(`Density - Feed_Collector-Filterer`, na.rm = T),
+            Scrapers = mean(`Density - Feed_Scraper`, na.rm = T),
+            Clingers = mean(`Density - Habit_Clinger`, na.rm = T),
+            Swimmers = mean(`Density - Habit_Swimmer`, na.rm = T)) %>% 
+  pivot_longer(
+    cols = 4:ncol(.),
+    names_to = "Metric",
+    values_to = "Value") %>% 
+  mutate(Metric = fct_relevel(Metric, "`Intolerant Taxa`", "Predators", "Filterers", "Scrapers", "Clingers", "Swimmers"))
+
+trait_data_season %>% 
+  ggplot(aes(x = Reach, y = Value, color = as.factor(Season))) +
+  geom_boxplot() +
+  facet_wrap(~Metric,
+             scales = "free_y") +
+  theme_classic() +
+  scale_color_manual(values = ibm_palette[c(1,3,5)]) +
+  labs(x = "",
+       y = "Density (Inds/m^2)",
+       color = "")
+
+#save plot
+ggsave(filename = "LakeGeorge_Trait_Density_Boxplot_11.25.2026.png",
+       width = 7,
+       height = 5,
+       scale = 1.2,
+       units = "in",
+       dpi = 600)
 
 ```
 
@@ -1203,7 +1272,7 @@ Combine taxa richness and EPT density plots into one
 plot_grid(richness_reach_year.boxplot, EPTdensity_reach_year.boxplot, nrow = 2, labels = c('a)', 'b)'))
 
 #save plot
-# ggsave(filename = "LakeGeorge_Richness_EPTDensity_CompoundPlot_8.19.2026.png",
+# ggsave(filename = "LakeGeorge_Richness_EPTDensity_CompoundPlot_9.20.2026.png",
 #        width = 7,
 #        height = 9,
 #        scale = 0.8,
